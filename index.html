@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a CO2 capture wheel: the concentration problem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f5f1; --card:#ffffff; --ink:#1d1f22; --muted:#5f6670; --line:#e3e1da;
+  --co2:#d94b3d; --co2-soft:#f6d3cd; --n2:#7f8a96; --steam:#e9a23b; --cool:#3f8fd0; --ok:#2f8f62;
+  --easy:#2f8f62; --important:#d94b3d; --hardest:#6b4bb8;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141518; --card:#1d1f23; --ink:#ececec; --muted:#a2a8b0; --line:#2e3137;
+    --co2-soft:#4a2421; --n2:#8d97a3; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 4px}
+.lede{color:var(--muted);max-width:760px;margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+.sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.sources-pick{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+.pill{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 12px;font:500 13px Inter,sans-serif;cursor:pointer;display:flex;gap:7px;align-items:center}
+.pill .dot{width:8px;height:8px;border-radius:50%}
+.pill[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.wheelbox{display:flex;justify-content:center}
+svg text{font-family:Inter,sans-serif}
+.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;font:500 13px Inter,sans-serif;cursor:pointer}
+input[type=range]{accent-color:var(--co2)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font:600 20px 'JetBrains Mono',monospace;margin-top:2px}
+.steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.steps li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color .15s}
+.steps li.on{border-color:var(--ink)}
+.steps .t{font-weight:600;display:flex;gap:8px;align-items:center}
+.steps .sw{width:10px;height:10px;border-radius:3px}
+.steps p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+.marbles{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;margin:10px 0 6px}
+.marbles i{aspect-ratio:1;border-radius:50%;background:var(--line)}
+.marbles i.r{background:var(--co2)}
+.note{font-size:12.5px;color:var(--muted)}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;color:#fff}
+section{margin-top:18px}
+.chartrow{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:880px){.chartrow{grid-template-columns:1fr}}
+.insight{border-left:3px solid var(--co2);padding:4px 0 4px 14px;margin:14px 0 0;font-size:14.5px}
+a{color:inherit}
+.src li{margin:3px 0;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Inside a CO2 capture wheel</h1>
+  <p class="lede">A working model of how a Svante-style rotary adsorption machine catches CO2, and why the concentration of CO2 in the incoming gas decides how hard the job is. Pick a source and watch the filters fill up.</p>
+
+  <div class="card">
+    <h2>1. Choose where the CO2 comes from</h2>
+    <p class="sub">Green is easy carbon (nearly pure). Red is important carbon (heavy industry, diluted). Purple is open air.</p>
+    <div class="sources-pick" id="picker"></div>
+
+    <div class="grid">
+      <div>
+        <div class="wheelbox"><svg id="wheel" viewBox="0 0 460 420" width="100%" style="max-width:520px" role="img" aria-label="Rotating capture wheel"></svg></div>
+        <div class="controls">
+          <button class="btn" id="play">Pause</button>
+          <label>Speed <input type="range" id="speed" min="1" max="20" value="6"> <span id="speedv">6×</span></label>
+          <span>One full turn is about 60 s in real machines.</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">CO2 in incoming gas</div><div class="v" id="sConc">–</div></div>
+          <div class="stat"><div class="k">CO2 held per kg filter</div><div class="v" id="sLoad">–</div></div>
+          <div class="stat"><div class="k">Pure CO2 out per turn</div><div class="v" id="sOut">–</div></div>
+        </div>
+      </div>
+      <div>
+        <h2>2. What happens in each zone</h2>
+        <p class="sub">The wheel turns slowly. Every filter bed passes through all four steps on each turn. Tap a step to highlight its zone.</p>
+        <ol class="steps" id="steps">
+          <li data-z="pre"><div class="t"><span class="sw" style="background:var(--n2)"></span>0. Clean the gas</div><p>Before the wheel, the flue gas is cooled and sulfur, dust and nitrogen oxides are removed so they don't damage the filters.</p></li>
+          <li data-z="ads"><div class="t"><span class="sw" style="background:var(--co2)"></span>1. Capture</div><p>Flue gas flows through thin filter sheets coated with CALF-20, a metal-organic framework. CO2 sticks to the surface; nitrogen passes out the other side.</p></li>
+          <li data-z="reg"><div class="t"><span class="sw" style="background:var(--steam)"></span>2. Release with steam</div><p>Low-pressure steam heats the bed. Hot sorbent can't hold CO2, so it comes off as a nearly pure stream ready to compress and store.</p></li>
+          <li data-z="cool"><div class="t"><span class="sw" style="background:var(--cool)"></span>3. Cool and repeat</div><p>Air cools the bed so it can grab CO2 again. Then it rotates back into the capture zone.</p></li>
+        </ol>
+        <h2 style="margin-top:18px">3. The marble picture</h2>
+        <p class="sub" id="marbleCap">–</p>
+        <div class="marbles" id="marbles"></div>
+        <p class="note">500 marbles. Red = CO2 molecules, grey = everything else.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>4. Why diluted CO2 costs more</h2>
+    <p class="sub">Both charts use a log scale: each grid step is 10 times bigger than the last. The selected source is outlined.</p>
+    <div class="chartrow">
+      <div><div style="font-weight:600;font-size:14px">Gas you have to move to catch 1 tonne of CO2</div><svg id="chartVol" viewBox="0 0 520 260" width="100%"></svg></div>
+      <div><div style="font-weight:600;font-size:14px">Minimum energy needed to separate 1 tonne (physics limit)</div><svg id="chartE" viewBox="0 0 520 260" width="100%"></svg></div>
+    </div>
+    <p class="insight" id="insight">–</p>
+    <p class="note">Real-world capture cost, for comparison: about USD 15–25 per tonne for pure streams and USD 40–120 for diluted streams like cement and power (IEA). Direct air capture has sold at roughly USD 600–1,000 per tonne (Climeworks).</p>
+  </section>
+
+  <section class="card">
+    <h2>How this model works</h2>
+    <p class="sub">The wheel is a teaching model, not Svante's engineering data. Filter loading follows a simple Langmuir curve tuned so the filter holds about 1.8 mol of CO2 per kg at 20% CO2, the figure DOE reports for Svante's sorbent. Gas volume is 509 m³ of CO2 per tonne divided by the CO2 fraction. Minimum energy is the ideal work to pull all the CO2 out of a two-gas mixture at 25 °C; real machines use several times more.</p>
+    <ul class="src">
+      <li><a href="https://netl.doe.gov/index.php/node/11418">NETL: Svante rapid-cycle temperature swing adsorption</a></li>
+      <li><a href="https://www.svanteinc.com/?p=27814">Svante: inside the Redwood filter factory (48 beds per rotary contactor, 60-second cycle)</a></li>
+      <li><a href="https://edx.netl.doe.gov/resource/bc60e93b-373a-43a1-8e1f-fe54c04d2114/download">DOE project summary: CALF-20 loading at 20% CO2</a></li>
+      <li><a href="https://www.iea.org/commentaries/is-carbon-capture-too-expensive">IEA: Is carbon capture too expensive?</a></li>
+      <li><a href="https://thundersaidenergy.com/downloads/co2-concentrations-in-industrial-exhaust-streams/">Thunder Said Energy: CO2 concentrations in industrial exhaust</a></li>
+      <li><a href="https://sequestration.mit.edu/tools/projects/illinois_industrial_ccs.html">MIT: ADM Decatur ethanol CCS (&gt;99% pure CO2)</a></li>
+      <li><a href="https://naturalgasworld.com/exxonmobil-plans-400mn-wyoming-ccs-expansion-93138">Natural Gas World: LaBarge gas is about 65% CO2</a></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const SOURCES=[
+  {id:'eth', name:'Ethanol plant', x:0.99, cat:'easy', note:'fermentation gives almost pure CO2'},
+  {id:'ngp', name:'Natural gas processing', x:0.65, cat:'easy', note:'raw gas at LaBarge, Wyoming'},
+  {id:'cem', name:'Cement kiln', x:0.20, cat:'important', note:'typical mid-range of 10–40%'},
+  {id:'coal',name:'Coal power plant', x:0.13, cat:'important', note:'approximate'},
+  {id:'gas', name:'Gas power plant', x:0.04, cat:'important', note:'approximate'},
+  {id:'air', name:'Open air', x:0.0004, cat:'hardest', note:'0.04% CO2'}
+];
+const CAT={easy:{label:'Easy carbon',c:'var(--easy)'},important:{label:'Important carbon',c:'var(--important)'},hardest:{label:'Hardest carbon',c:'var(--hardest)'}};
+let cur=SOURCES[2];
+
+// ---------- picker ----------
+const picker=document.getElementById('picker');
+SOURCES.forEach(s=>{
+  const b=document.createElement('button');b.className='pill';b.dataset.id=s.id;
+  b.innerHTML=`<span class="dot" style="background:${CAT[s.cat].c}"></span>${s.name} <span style="opacity:.7">${fmtPct(s.x)}</span>`;
+  b.onclick=()=>select(s.id);picker.appendChild(b);
+});
+function fmtPct(x){return x<0.01?(x*100).toFixed(2)+'%':Math.round(x*100)+'%'}
+
+// ---------- physics ----------
+const QMAX=4.0, B=4.09; // Langmuir, mol/kg and 1/bar; gives ~1.8 mol/kg at 0.2 bar
+const qeq=x=>QMAX*B*x/(1+B*x);
+const BED_KG=50; // illustrative sorbent mass per bed
+const N=48;
+const volPerT=x=>509/x; // m3 gas per tonne CO2 at ~0 C, 1 atm
+function wmin(x){ // kWh per tonne CO2, full separation of binary mix at 298 K
+  const R=8.314,T=298; const y=1-x;
+  let w=Math.log(1/x); if(y>0) w+= (y/x)*Math.log(1/y);
+  const jPerMol=R*T*w; return jPerMol*(1e6/44.01)/3.6e6;
+}
+
+// ---------- wheel ----------
+const svg=document.getElementById('wheel');const NS='http://www.w3.org/2000/svg';
+const cx=230,cy=210,R1=78,R2=158;
+// zones in degrees, clockwise from top
+const ZONES=[
+  {id:'ads',from:-110,to:110,c:'var(--co2)',label:'Capture'},
+  {id:'reg',from:110,to:200,c:'var(--steam)',label:'Steam release'},
+  {id:'cool',from:200,to:250,c:'var(--cool)',label:'Cooling'}
+];
+function pol(r,deg){const a=(deg-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]}
+function arcPath(r1,r2,a0,a1){
+  const [x1,y1]=pol(r2,a0),[x2,y2]=pol(r2,a1),[x3,y3]=pol(r1,a1),[x4,y4]=pol(r1,a0);
+  const large=(a1-a0)>180?1:0;
+  return `M${x1},${y1}A${r2},${r2} 0 ${large} 1 ${x2},${y2}L${x3},${y3}A${r1},${r1} 0 ${large} 0 ${x4},${y4}Z`;
+}
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+const zoneEls={};
+ZONES.forEach(z=>{
+  zoneEls[z.id]=el('path',{d:arcPath(R2+4,R2+16,z.from+1,z.to-1),fill:z.c,opacity:.85});
+});
+// zone labels
+function label(deg,r,txt,anchor,color,weight){const [x,y]=pol(r,deg);const t=el('text',{x,y,'text-anchor':anchor||'middle','font-size':12.5,fill:color||'currentColor','font-weight':weight||600});t.textContent=txt;return t}
+const lab=[]
+lab.push(label(0,R2+30,'CAPTURE ZONE','middle','var(--co2)'));
+lab.push(label(155,R2+32,'STEAM','middle','var(--steam)'));
+lab.push(label(225,R2+30,'COOL','middle','var(--cool)'));
+// flow notes
+const fIn=el('text',{x:16,y:40,'font-size':12,fill:'var(--muted)'});fIn.textContent='Flue gas in →';
+const fOut=el('text',{x:444,y:40,'font-size':12,'text-anchor':'end',fill:'var(--muted)'});fOut.textContent='→ Nitrogen out';
+const sIn=el('text',{x:444,y:396,'font-size':12,'text-anchor':'end',fill:'var(--steam)'});sIn.textContent='Steam in';
+const cOut=el('text',{x:444,y:412,'font-size':12,'text-anchor':'end',fill:'var(--co2)','font-weight':600});cOut.textContent='→ Pure CO2 out';
+const aIn=el('text',{x:16,y:404,'font-size':12,fill:'var(--cool)'});aIn.textContent='Cooling air';
+// beds
+const g=el('g',{});
+const beds=[];
+for(let i=0;i<N;i++){
+  const a0=i*360/N, a1=a0+360/N-1.4;
+  const p=el('path',{d:arcPath(R1,R2,a0,a1),stroke:'var(--card)','stroke-width':1},g);
+  beds.push({p,q:0,base:a0+ (360/N)/2});
+}
+el('circle',{cx,cy,r:R1-4,fill:'var(--card)',stroke:'var(--line)'});
+const hubT=el('text',{x:cx,y:cy-4,'text-anchor':'middle','font-size':13,'font-weight':700});hubT.textContent='Rotary';
+const hubT2=el('text',{x:cx,y:cy+13,'text-anchor':'middle','font-size':13,'font-weight':700});hubT2.textContent='machine';
+// legend
+const lg=el('g',{});
+el('rect',{x:16,y:62,width:12,height:12,rx:2,fill:'var(--line)'},lg);
+const l1=el('text',{x:34,y:72,'font-size':11.5,fill:'var(--muted)'},lg);l1.textContent='empty filter';
+el('rect',{x:16,y:80,width:12,height:12,rx:2,fill:'var(--co2)'},lg);
+const l2=el('text',{x:34,y:90,'font-size':11.5,fill:'var(--muted)'},lg);l2.textContent='full of CO2';
+
+function zoneAt(deg){deg=((deg%360)+360)%360;
+  for(const z of ZONES){let f=((z.from%360)+360)%360,t=((z.to%360)+360)%360;
+    if(f<t?(deg>=f&&deg<t):(deg>=f||deg<t))return z.id}
+  return 'ads';}
+function mix(q){const f=Math.max(0,Math.min(1,q/3.3));return `color-mix(in srgb, var(--co2) ${Math.round(f*100)}%, var(--line))`}
+
+let rot=0,last=performance.now(),playing=true,speed=6;
+const PERIOD=60; // s per turn
+let releasedThisTurn=0,lastTurnOut=null,turnCount=0;
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000)*speed;last=now;
+  if(playing){
+    const dRot=360*dt/PERIOD;rot+=dRot;
+    const target=qeq(cur.x);
+    beds.forEach(b=>{
+      const z=zoneAt(b.base+rot);
+      if(z==='ads'){b.q+=(target-b.q)*(1-Math.exp(-dt/6));}
+      else if(z==='reg'){const r=b.q*(1-Math.exp(-dt/3));b.q-=r;releasedThisTurn+=r*BED_KG*0.04401;}
+    });
+    if(rot>=360*(turnCount+1)){turnCount++;lastTurnOut=releasedThisTurn;releasedThisTurn=0;updStats()}
+  }
+  g.setAttribute('transform',`rotate(${rot%360} ${cx} ${cy})`);
+  beds.forEach(b=>b.p.setAttribute('fill',mix(b.q)));
+  requestAnimationFrame(tick);
+}
+function updStats(){
+  document.getElementById('sConc').textContent=fmtPct(cur.x);
+  document.getElementById('sLoad').textContent=qeq(cur.x).toFixed(qeq(cur.x)<0.1?3:2)+' mol';
+  // steady-state estimate so the number appears immediately
+  const est=steadyOut(cur.x);
+  document.getElementById('sOut').textContent=(lastTurnOut!=null&&turnCount>1?lastTurnOut:est).toFixed(est<1?2:0)+' kg';
+}
+function steadyOut(x){return N*qeq(x)*0.93*BED_KG*0.04401}
+
+// ---------- marbles ----------
+function drawMarbles(){
+  const m=document.getElementById('marbles');m.innerHTML='';
+  const red=Math.round(cur.x*500);
+  const idx=new Set();let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  while(idx.size<red){idx.add(Math.floor(rnd()*500))}
+  for(let i=0;i<500;i++){const d=document.createElement('i');if(idx.has(i))d.className='r';m.appendChild(d)}
+  const cap=document.getElementById('marbleCap');
+  cap.textContent=red===0?`${cur.name}: ${fmtPct(cur.x)} CO2. Out of 500 marbles, not even one is red. You would need 2,500 marbles to find a single one.`:
+    `${cur.name}: ${fmtPct(cur.x)} CO2. About ${red} of 500 marbles are red.`;
+}
+
+// ---------- charts ----------
+function logChart(id,valFn,unit,lo,hi){
+  const s=document.getElementById(id);s.innerHTML='';
+  const L=150,Rr=500,top=12,rowH=38;
+  const X=v=>L+(Math.log10(v)-lo)/(hi-lo)*(Rr-L);
+  for(let p=lo;p<=hi;p++){
+    const x=X(Math.pow(10,p));
+    const ln=document.createElementNS(NS,'line');Object.entries({x1:x,x2:x,y1:top-4,y2:top+rowH*SOURCES.length,stroke:'var(--line)'}).forEach(([k,v])=>ln.setAttribute(k,v));s.appendChild(ln);
+    const t=document.createElementNS(NS,'text');Object.entries({x,y:top+rowH*SOURCES.length+16,'text-anchor':'middle','font-size':11,fill:'var(--muted)'}).forEach(([k,v])=>t.setAttribute(k,v));
+    t.textContent=Math.pow(10,p).toLocaleString();s.appendChild(t);
+  }
+  SOURCES.forEach((src,i)=>{
+    const v=valFn(src.x),y=top+i*rowH;
+    const sel=src.id===cur.id;
+    const r=document.createElementNS(NS,'rect');
+    Object.entries({x:L,y:y+6,width:Math.max(2,X(v)-L),height:22,rx:4,fill:CAT[src.cat].c,opacity:sel?1:.55,stroke:sel?'var(--ink)':'none','stroke-width':2}).forEach(([k,vv])=>r.setAttribute(k,vv));s.appendChild(r);
+    const n=document.createElementNS(NS,'text');Object.entries({x:L-8,y:y+21,'text-anchor':'end','font-size':12,'font-weight':sel?700:500,fill:'currentColor'}).forEach(([k,vv])=>n.setAttribute(k,vv));n.textContent=src.name;s.appendChild(n);
+    const vt=document.createElementNS(NS,'text');
+    const inside=X(v)-L>120;
+    Object.entries({x:inside?X(v)-6:X(v)+6,y:y+21,'text-anchor':inside?'end':'start','font-size':11.5,'font-weight':600,fill:inside?'#fff':'currentColor'}).forEach(([k,vv])=>vt.setAttribute(k,vv));
+    vt.textContent=fmtNum(v)+' '+unit;s.appendChild(vt);
+  });
+}
+function fmtNum(v){return v>=100?Math.round(v).toLocaleString():v>=1?v.toFixed(1):v.toFixed(2)}
+
+function insight(){
+  const c=SOURCES[2],e=SOURCES[0],a=SOURCES[5];
+  const t=document.getElementById('insight');
+  const vr=(volPerT(cur.x)/volPerT(e.x));
+  t.innerHTML=`<b>${cur.name}:</b> to catch one tonne of CO2 you push about <b>${fmtNum(volPerT(cur.x))} m³</b> of gas through the machine, ${vr<1.05?'about the same as':'<b>'+fmtNum(vr)+'×</b> more than'} an ethanol plant. `+
+   (cur.cat==='important'?'This is the important carbon: harder than pure streams, but far easier than open air. Solving this middle zone is where your research points.':
+    cur.cat==='easy'?'This is why companies capture it first: almost no separation work is needed.':
+    `Compared with cement, that is ${fmtNum(volPerT(a.x)/volPerT(c.x))}× more gas per tonne. This is the concentration problem at its most extreme.`);
+}
+
+function select(id){
+  cur=SOURCES.find(s=>s.id===id);
+  document.querySelectorAll('.pill').forEach(p=>p.setAttribute('aria-pressed',p.dataset.id===id));
+  lastTurnOut=null;turnCount=Math.floor(rot/360);releasedThisTurn=0;
+  updStats();drawMarbles();
+  logChart('chartVol',volPerT,'m³',2,7);
+  logChart('chartE',wmin,'kWh',0,3);
+  insight();
+}
+
+// steps highlight
+document.querySelectorAll('#steps li').forEach(li=>li.onclick=()=>{
+  document.querySelectorAll('#steps li').forEach(x=>x.classList.remove('on'));li.classList.add('on');
+  Object.entries(zoneEls).forEach(([k,e])=>e.setAttribute('opacity',li.dataset.z===k||li.dataset.z==='pre'?1:.18));
+  fIn.setAttribute('font-weight',li.dataset.z==='pre'?700:400);
+});
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play'};
+document.getElementById('speed').oninput=e=>{speed=+e.target.value;document.getElementById('speedv').textContent=speed+'×'};
+
+select('cem');
+requestAnimationFrame(t=>{last=t;requestAnimationFrame(tick)});
+</script>
+</body>
+</html>
